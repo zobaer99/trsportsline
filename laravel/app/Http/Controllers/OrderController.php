@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DeliveryZone;
 use App\Models\Customer;
 use App\Models\Order;
-use App\Models\Product;
-use App\Models\StoreSetting;
+use App\Services\OrderPricing;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,32 +15,30 @@ use Illuminate\Support\Str;
 
 class OrderController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function quote(Request $request, OrderPricing $pricing): JsonResponse
     {
-        $data = $request->validate([
+        $data = $request->validate(OrderPricing::ITEM_RULES + ['delivery_zone' => ['nullable','string','max:191'], 'coupon_code' => ['nullable','string','max:50']]);
+        $quote = $pricing->quote($data['items'], $data['delivery_zone'] ?? null, $data['coupon_code'] ?? null);
+        return response()->json(['data' => [
+            'lines' => array_map(fn ($line) => ['unit_price' => $line['unit_price'], 'line_total' => $line['line_total']], $quote['lines']),
+            'subtotal' => $quote['subtotal'], 'discount' => $quote['discount'], 'coupon_code' => $quote['coupon']?->code, 'coupon_error' => $quote['coupon_error'],
+            'delivery_charge' => $quote['delivery_charge'], 'total' => $quote['total'], 'advance' => $quote['advance'], 'requires_advance' => $quote['requires_advance'],
+        ]]);
+    }
+
+    public function store(Request $request, OrderPricing $pricing): JsonResponse
+    {
+        $data = $request->validate(OrderPricing::ITEM_RULES + [
             'customer.name' => ['required','string','max:120'], 'customer.phone' => ['required','regex:/^01[3-9][0-9]{8}$/'], 'customer.district' => ['required','string','max:80'], 'customer.address' => ['required','string','max:1000'],
             'delivery_zone' => ['required','string','exists:delivery_zones,name'], 'payment_method' => ['required','in:Cash on Delivery,bKash,Nagad,SSLCommerz'], 'payment_reference' => ['nullable','string','max:80'],
-            'items' => ['required','array','min:1','max:30'], 'items.*.product_slug' => ['required','string','exists:products,slug'], 'items.*.size' => ['required','in:S,M,L,XL,XXL'], 'items.*.edition' => ['required','in:Fan Edition,Player Edition'],
-            'items.*.custom_name' => ['nullable','string','regex:/^[a-zA-Z ]{1,14}$/'], 'items.*.custom_number' => ['nullable','digits_between:1,2'], 'items.*.patches' => ['nullable','array','max:3'], 'items.*.patches.*' => ['in:Champions League,Premier League,World Cup'], 'items.*.quantity' => ['required','integer','min:1','max:20'],
+            'coupon_code' => ['nullable','string','max:50'], 'notes' => ['nullable','string','max:500'],
         ]);
-        return DB::transaction(function () use ($data): JsonResponse {
-            $zone = DeliveryZone::where('name', $data['delivery_zone'])->where('is_active', true)->firstOrFail();
-            $fees = StoreSetting::whereIn('key', ['customization_fee','edition_surcharge','patch_fee'])->pluck('value','key');
-            $customizationFee = (int) ($fees['customization_fee'] ?? 3); $editionSurcharge = (int) ($fees['edition_surcharge'] ?? 5); $patchFee = (int) ($fees['patch_fee'] ?? 2);
-            $prepared = []; $subtotal = 0; $hasCustom = false;
-            foreach ($data['items'] as $item) {
-                $product = Product::where('slug', $item['product_slug'])->where('is_active', true)->lockForUpdate()->firstOrFail();
-                if ($product->stock < $item['quantity']) throw ValidationException::withMessages(['items' => "{$product->name} is not available in that quantity."]);
-                $variantSizes = data_get($product->variants, 'sizes', ['S','M','L','XL','XXL']);
-                if (!in_array($item['size'], $variantSizes, true)) throw ValidationException::withMessages(['items' => "Size {$item['size']} is unavailable for {$product->name}."]);
-                $patches = array_values(array_unique($item['patches'] ?? [])); $custom = !empty($item['custom_name']) || !empty($item['custom_number']); $hasCustom = $hasCustom || $custom;
-                $unit = $product->price + ($item['edition'] === $product->edition ? 0 : ($item['edition'] === 'Player Edition' ? $editionSurcharge : -$editionSurcharge)) + ($custom ? $customizationFee : 0) + count($patches) * $patchFee;
-                $unit = max(0, $unit); $line = $unit * $item['quantity']; $subtotal += $line;
-                $prepared[] = [$product, $item, $patches, $unit, $line];
-            }
-            $advanceEnabled = StoreSetting::where('key', 'partial_advance_enabled')->value('value') !== '0';
-            $advance = $hasCustom && $advanceEnabled ? (int) $zone->charge : 0;
-            if ($hasCustom && $advanceEnabled && !in_array($data['payment_method'], ['bKash','Nagad'], true)) throw ValidationException::withMessages(['payment_method' => 'Custom print orders require delivery charge advance via bKash or Nagad.']);
+        return DB::transaction(function () use ($data, $pricing): JsonResponse {
+            $quote = $pricing->quote($data['items'], $data['delivery_zone'], $data['coupon_code'] ?? null, true);
+            $zone = $quote['zone'];
+            if (!$zone) throw ValidationException::withMessages(['delivery_zone' => 'Choose an available delivery zone.']);
+            if ($quote['coupon_error']) throw ValidationException::withMessages(['coupon_code' => $quote['coupon_error']]);
+            if ($quote['requires_advance'] && !in_array($data['payment_method'], ['bKash','Nagad'], true)) throw ValidationException::withMessages(['payment_method' => 'Custom print orders require delivery charge advance via bKash or Nagad.']);
             if (in_array($data['payment_method'], ['bKash','Nagad'], true) && empty($data['payment_reference'])) throw ValidationException::withMessages(['payment_reference' => 'Enter the transaction ID for your mobile payment.']);
             if ($data['payment_method'] === 'SSLCommerz') throw ValidationException::withMessages(['payment_method' => 'SSLCommerz is not configured yet. Select Cash on Delivery, bKash, or Nagad.']);
             $customer = Customer::firstOrNew(['phone' => $data['customer']['phone']]);
@@ -56,8 +52,13 @@ class OrderController extends Controller
                 $customer->guest_access_token = Hash::make($guestAccessCode);
             }
             $customer->save();
-            $order = Order::create(['customer_id' => $customer->id, 'order_number' => 'TR-'.now()->format('ymd').'-'.strtoupper(bin2hex(random_bytes(4))), 'customer_name' => $data['customer']['name'], 'phone' => $data['customer']['phone'], 'district' => $data['customer']['district'], 'address' => $data['customer']['address'], 'delivery_zone' => $zone->name, 'delivery_charge' => $zone->charge, 'payment_method' => $data['payment_method'], 'payment_reference' => $data['payment_reference'] ?? null, 'payment_status' => in_array($data['payment_method'], ['bKash','Nagad'], true) ? 'pending_review' : 'pending', 'advance_payment' => $advance, 'subtotal' => $subtotal, 'total' => $subtotal + $zone->charge]);
-            foreach ($prepared as [$product,$item,$patches,$unit,$line]) { $order->items()->create(['product_id' => $product->id,'product_name' => $product->name,'size' => $item['size'],'edition' => $item['edition'],'custom_name' => $item['custom_name'] ?? null,'custom_number' => $item['custom_number'] ?? null,'patches' => $patches,'quantity' => $item['quantity'],'unit_price' => $unit,'line_total' => $line]); $product->decrement('stock', $item['quantity']); }
+            $order = Order::create(['customer_id' => $customer->id, 'order_number' => 'TR-'.now()->format('ymd').'-'.strtoupper(bin2hex(random_bytes(4))), 'customer_name' => $data['customer']['name'], 'phone' => $data['customer']['phone'], 'district' => $data['customer']['district'], 'address' => $data['customer']['address'], 'delivery_zone' => $zone->name, 'delivery_charge' => $zone->charge, 'payment_method' => $data['payment_method'], 'payment_reference' => $data['payment_reference'] ?? null, 'payment_status' => in_array($data['payment_method'], ['bKash','Nagad'], true) ? 'pending_review' : 'pending', 'advance_payment' => $quote['advance'], 'subtotal' => $quote['subtotal'], 'coupon_code' => $quote['coupon']?->code, 'discount' => $quote['discount'], 'total' => $quote['total'], 'notes' => $data['notes'] ?? null]);
+            foreach ($quote['lines'] as $line) {
+                ['product' => $product, 'item' => $item] = $line;
+                $order->items()->create(['product_id' => $product->id, 'product_name' => $product->name, 'kit' => $line['kit'], 'size' => $item['size'], 'edition' => $item['edition'], 'custom_name' => $item['custom_name'] ?? null, 'custom_number' => $item['custom_number'] ?? null, 'patches' => $line['patches'], 'quantity' => $item['quantity'], 'unit_price' => $line['unit_price'], 'line_total' => $line['line_total']]);
+                $product->decrement('stock', $item['quantity']);
+            }
+            $quote['coupon']?->increment('usage_count');
             return response()->json(['data' => $order->load('items'), 'order_number' => $order->order_number, 'guest_access_code' => $guestAccessCode], 201);
         });
     }

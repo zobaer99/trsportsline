@@ -1,72 +1,116 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Ruler, ShieldCheck, Truck } from "lucide-react";
-import type { Product, StoreSection, StorefrontSettings } from "@/lib/catalog";
-import { money } from "@/lib/catalog";
-import { useShopStore, type Customization } from "@/lib/store";
+import { Check, Minus, Plus, Ruler, ShieldCheck, Truck } from "lucide-react";
+import JerseyBack from "@/components/JerseyBack";
+import type { KitKey, Product, StoreSection, StorefrontSettings } from "@/lib/catalog";
+import { ALL_SIZES, isGear, money } from "@/lib/catalog";
+import { MAX_QUANTITY, useShopStore, type Customization } from "@/lib/store";
 import { trackPixel, trackServerEvent } from "@/lib/fbPixel";
 
-const sizes = ["S", "M", "L", "XL", "XXL"];
 const badges = ["Champions League", "Premier League", "World Cup"];
-const initial: Customization = { edition: "Fan Edition", size: "L", name: "", number: "", patches: [] };
 
-function JerseyPreview({ customization, side }: { customization: Customization; side: "front" | "back" }) {
-  return <svg viewBox="0 0 420 500" className="relative z-[1] h-[min(500px,76vw)] max-w-full drop-shadow-[0_30px_34px_rgba(0,0,0,.48)]" role="img" aria-label="Live custom jersey preview">
-    <defs><linearGradient id="fabric" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#e9e9e4"/><stop offset=".5" stopColor="#c9c9c2"/><stop offset="1" stopColor="#a3a39d"/></linearGradient><pattern id="mesh" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#777" opacity=".18"/><circle cx="7" cy="6" r=".7" fill="#777" opacity=".15"/></pattern><clipPath id="shirt"><path d="M128 62 169 38h82l41 24 69 51-39 70-38-19v253H136V164l-38 19-39-70z"/></clipPath></defs>
-    <path d="M128 62 169 38h82l41 24 69 51-39 70-38-19v253H136V164l-38 19-39-70z" fill="url(#fabric)" stroke="#f4f4ef" strokeWidth="3"/>
-    <g clipPath="url(#shirt)"><rect x="60" y="35" width="310" height="390" fill="url(#mesh)"/><path d="M207 37h7v381h-7zM102 102l95 50-11 20-97-47zm216 0-95 50 11 20 97-47z" fill="#202024" opacity=".95"/><path d="M161 39q48 43 98 0" fill="none" stroke="#0a0a0a" strokeWidth="13"/><path d="M169 38q41 34 82 0" fill="none" stroke="#777" strokeWidth="4"/>
-      {side === "back" ? <><text x="210" y="189" textAnchor="middle" fill="#28282a" fontSize="14" fontWeight="900" letterSpacing="2">TR SPORTS LINE</text><path d="M145 209h130" stroke="#555" strokeWidth="1" opacity=".5"/><text x="210" y="258" textAnchor="middle" fill="#161618" fontSize="22" fontWeight="900" letterSpacing="3">{(customization.name || "YOUR NAME").toUpperCase().slice(0,14)}</text><text x="210" y="354" textAnchor="middle" fill="#141416" fontSize="90" fontWeight="900" fontFamily="Impact, sans-serif" stroke="#eeeeeb" strokeWidth="1.5" paintOrder="stroke">{customization.number || "10"}</text></> : <><path d="m185 214 25-19 25 19-7 30h-36z" fill="#ccff00" stroke="#fff" strokeWidth="2"/><text x="210" y="231" textAnchor="middle" fill="#111" fontSize="12" fontWeight="900">TR</text><text x="210" y="309" textAnchor="middle" fill="#222" fontSize="15" fontWeight="900" letterSpacing="3">MATCH DAY</text><path d="M156 325h108" stroke="#777" strokeWidth="1" opacity=".5"/></>}
-      {customization.patches.length > 0 && <g><rect x="279" y="218" width="38" height="45" rx="2" fill="#ccff00"/><text x="298" y="244" textAnchor="middle" fill="#111" fontSize="8" fontWeight="900">{customization.patches.length > 1 ? "BADGE" : "UCL"}</text></g>}
-      <path d="M138 386h144v7H138z" fill="#202024" opacity=".5"/><text x="210" y="411" textAnchor="middle" fill="#666" fontSize="7" letterSpacing="3">PERFORMANCE FABRIC</text>
-    </g>
-    <path d="m61 113 22 40m253-40-22 40" stroke="#ddd" strokeWidth="3"/>
-  </svg>;
-}
+type View = { id: string; label: string; url?: string };
 
 export default function JerseyCustomizer({ product, pageSettings, pageSection }: { product: Product; pageSettings?: StorefrontSettings; pageSection?: StoreSection }) {
   const router = useRouter();
-  const productImages = product.images && product.images.length > 1 ? product.images : [];
-  const saved = useShopStore((state) => state.customizations[product.slug]);
+  const gear = isGear(product);
+  const soldOut = product.stock === 0;
+  const defaultSize = product.sizes.includes("L") ? "L" : product.sizes[0] || "L";
+  const hydrated = useShopStore((state) => state.hydrated);
   const setCustomization = useShopStore((state) => state.setCustomization);
   const addItem = useShopStore((state) => state.addItem);
-  const [customization, setLocal] = useState<Customization>(saved || { ...initial, edition: product.edition });
-  const [previewSide, setPreviewSide] = useState<"front" | "back">(productImages.some((image) => image.label.toLowerCase() === "front") ? "front" : "back"); const [touchStart, setTouchStart] = useState<number | null>(null);
-  const [selectedProductImageIndex, setSelectedProductImageIndex] = useState(0);
+  const [customization, setLocal] = useState<Customization>({ edition: product.edition, size: defaultSize, name: "", number: "", patches: [] });
+  const [kitKey, setKitKey] = useState<KitKey>("home");
+  const [viewId, setViewId] = useState("front");
+  const [quantity, setQuantity] = useState(1);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
   const [fees, setFees] = useState({ customization_fee: 3, edition_surcharge: 5, patch_fee: 2 });
   const [showSizes, setShowSizes] = useState(false);
   const [added, setAdded] = useState(false);
-  const selectedProductImage = productImages[selectedProductImageIndex] || productImages[0];
+
+  const kit = product.kits.find((entry) => entry.key === kitKey) || product.kits[0];
+  const hasPrint = Boolean(customization.name || customization.number);
+  const views: View[] = gear
+    ? [{ id: "front", label: "Photo", url: product.image }, ...product.gallery.map((url, index) => ({ id: `photo-${index}`, label: `Photo ${index + 2}`, url }))]
+    : [
+      { id: "front", label: "Front", url: kit.front },
+      { id: "back", label: "Back", url: kit.back },
+      // With a real back photo, the typed name and number need their own preview.
+      ...(kit.back && hasPrint ? [{ id: "print", label: "Your print" }] : []),
+      ...product.gallery.map((url, index) => ({ id: `photo-${index}`, label: `Photo ${index + 1}`, url })),
+    ];
+  const viewIndex = Math.max(0, views.findIndex((entry) => entry.id === viewId));
+  const view = views[viewIndex];
+  const step = (direction: number) => setViewId(views[(viewIndex + direction + views.length) % views.length].id);
+
   const set = (change: Partial<Customization>) => { const next = { ...customization, ...change }; setLocal(next); setCustomization(product.slug, next); };
-  const selectPreviewSide = (side: "front" | "back") => {
-    setPreviewSide(side);
-    const imageIndex = productImages.findIndex((image) => image.label.toLowerCase() === side);
-    if (imageIndex >= 0) setSelectedProductImageIndex(imageIndex);
-  };
-  useEffect(() => { setSelectedProductImageIndex(0); setPreviewSide(productImages.some((image) => image.label.toLowerCase() === "front") ? "front" : "back"); }, [product.slug]);
+  const setPrint = (change: Partial<Customization>) => { set(change); setViewId(kit.back ? "print" : "back"); };
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const saved = useShopStore.getState().customizations[product.slug];
+    if (saved) setLocal({ ...saved, size: product.sizes.includes(saved.size) ? saved.size : defaultSize });
+  }, [hydrated, product.slug]);
   useEffect(() => { fetch("/api/settings/storefront").then((response) => response.ok ? response.json() : null).then((settings) => settings && setFees({ customization_fee: Number(settings.customization_fee ?? 3), edition_surcharge: Number(settings.edition_surcharge ?? 5), patch_fee: Number(settings.patch_fee ?? 2) })).catch(() => {}); }, []);
   useEffect(() => { trackPixel("ViewContent", { content_name: product.name, content_ids: [product.slug], content_type: "product", value: product.price, currency: "USD" }); }, [product.name, product.price, product.slug]);
-  const base = useMemo(() => product.price + (customization.edition === product.edition ? 0 : customization.edition === "Player Edition" ? fees.edition_surcharge : -fees.edition_surcharge), [customization.edition, product, fees.edition_surcharge]);
-  const total = base + (customization.name || customization.number ? fees.customization_fee : 0) + customization.patches.length * fees.patch_fee;
+
+  const edition = gear ? product.edition : customization.edition;
+  const name = gear ? "" : customization.name.trim();
+  const number = gear ? "" : customization.number;
+  const patches = gear ? [] : customization.patches;
+  const base = product.price + (edition === product.edition ? 0 : edition === "Player Edition" ? fees.edition_surcharge : -fees.edition_surcharge);
+  const unit = Math.max(0, base + (name || number ? fees.customization_fee : 0) + patches.length * fees.patch_fee);
+  const maxQuantity = Math.min(MAX_QUANTITY, product.stock ?? MAX_QUANTITY);
+
   const add = (goCheckout = false) => {
-    const itemId = `${product.slug}-${Date.now()}`;
-    addItem({ id: itemId, product, size: customization.size, edition: customization.edition, name: customization.name || undefined, number: customization.number || undefined, patches: customization.patches, unitPrice: total, quantity: 1 });
-    const eventId = crypto.randomUUID(); const content = { content_name: product.name, content_ids: [product.slug], content_type: "product", value: total, currency: "USD" };
+    addItem({ product, kit: kit.key, size: customization.size, edition, name: name || undefined, number: number || undefined, patches, unitPrice: unit, quantity });
+    const eventId = crypto.randomUUID(); const content = { content_name: product.name, content_ids: [product.slug], content_type: "product", value: unit * quantity, currency: "USD" };
     trackPixel("AddToCart", content, eventId); void trackServerEvent("AddToCart", eventId, {}, content);
     setAdded(true); window.setTimeout(() => setAdded(false), 1600);
-    if (goCheckout) router.push("/checkout");
+    if (goCheckout) { useShopStore.getState().setCartOpen(false); router.push("/checkout"); }
   };
+
+  const picture = (entry: View, className: string) => entry.url
+    ? <img src={entry.url} alt={`${product.name} ${entry.label.toLowerCase()}`} className={`${className} object-contain`}/>
+    : <JerseyBack color={kit.color} accent={kit.accent} name={name || undefined} number={number || undefined} className={className} label={`${product.name} ${entry.label.toLowerCase()} design preview`}/>;
+
   return <>
-    <div className="container customizer-layout py-9 md:py-14"><div className="preview-panel" onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)} onTouchEnd={(event) => { const end = event.changedTouches[0]?.clientX; if (touchStart !== null && end !== undefined && Math.abs(end - touchStart) > 36) selectPreviewSide(end < touchStart ? "front" : "back"); setTouchStart(null); }}>{pageSection?.image_url && <img src={pageSection.image_url} alt="Product page campaign" className="absolute inset-0 h-full w-full object-cover opacity-15"/>}<div className="absolute left-5 top-5 z-10 flex items-center gap-2 border border-white/15 bg-black/20 px-3 py-2 text-[9px] font-bold uppercase tracking-widest"><span className="h-1.5 w-1.5 rounded-full bg-lime"/>{selectedProductImage ? "Product photos" : "Live preview"}</div>{selectedProductImage ? <img src={selectedProductImage.url} alt={`${product.name} ${selectedProductImage.label.toLowerCase()} view`} className="relative z-[1] h-[min(500px,76vw)] max-w-full object-contain drop-shadow-[0_30px_34px_rgba(0,0,0,.48)]"/> : <JerseyPreview customization={customization} side={previewSide}/ >}{productImages.length > 1 && <div className="absolute bottom-14 left-1/2 z-10 flex -translate-x-1/2 gap-2">{productImages.map((image, index) => <button key={`${image.url}-${index}`} type="button" onClick={() => { setSelectedProductImageIndex(index); if (image.label === "Front") setPreviewSide("front"); if (image.label === "Back") setPreviewSide("back"); }} aria-label={`View ${image.label} product photo`} className={`w-14 overflow-hidden rounded border bg-black/50 p-1 text-[8px] font-bold text-white ${selectedProductImageIndex === index ? "border-lime" : "border-white/30"}`}><img src={image.url} alt="" className="h-10 w-full object-cover"/><span className="block truncate">{image.label}</span></button>)}</div>}<button onClick={() => selectPreviewSide(previewSide === "back" ? "front" : "back")} className="absolute bottom-5 right-5 z-10 rounded-full border border-white/15 bg-black/30 px-3 py-2 text-[9px] font-bold uppercase tracking-wider text-zinc-300 hover:border-lime hover:text-lime">{previewSide} view · {customization.edition} ↻</button><div className="absolute bottom-5 left-5 z-10 text-[8px] font-bold uppercase tracking-widest text-zinc-500">{selectedProductImage ? "Select a photo or swipe sides" : "Swipe to view other side"}</div></div>
-      <div className="customizer-controls"><div className="eyebrow">{pageSection?.title || pageSettings?.product_page_badge || product.club}</div><h1 className="display mt-3 text-4xl md:text-5xl">{product.name}</h1><div className="mt-5 flex items-center gap-3"><span className="text-2xl font-extrabold">{money(total)}</span>{product.oldPrice && <span className="text-xs text-zinc-500 line-through">{money(product.oldPrice)}</span>}<span className="border border-lime/30 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-lime">{String(pageSettings?.product_page_badge || "Official fan favourite")}</span></div><p className="mt-4 text-xs leading-6 text-zinc-400">{pageSection?.subtitle || product.description}</p>
-        <div className="mt-7 border-t border-white/10 pt-6"><div className="mb-3 flex items-center justify-between"><label className="field-label mb-0">Choose your fit</label><span className="text-[10px] text-zinc-500">Player fit runs slim</span></div><div className="grid grid-cols-2 gap-2">{(["Fan Edition", "Player Edition"] as const).map((edition) => <button key={edition} onClick={() => set({ edition })} className={`border p-3 text-left transition ${customization.edition === edition ? "border-lime bg-lime/5" : "border-white/10 hover:border-white/40"}`}><span className="flex items-center justify-between text-xs font-bold">{edition}{customization.edition === edition && <Check size={14} className="text-lime"/>}</span><span className="mt-1 block text-[9px] text-zinc-500">{edition === "Fan Edition" ? "Regular fit · Everyday comfort" : "Slim fit · Micro-mesh performance"}</span></button>)}</div></div>
-        <div className="mt-6"><div className="mb-3 flex items-center justify-between"><label className="field-label mb-0">Select size <span className="text-lime">{customization.size}</span></label><button onClick={() => setShowSizes(true)} className="inline-flex items-center gap-1 text-[10px] text-zinc-300 underline underline-offset-4"><Ruler size={12}/> Size chart</button></div><div className="flex gap-2">{sizes.map((size) => <button key={size} onClick={() => set({ size })} className={`size-btn ${customization.size === size ? "selected" : ""}`}>{size}</button>)}</div></div>
-        <div className="mt-7 border-t border-white/10 pt-6"><div className="mb-3 flex items-center justify-between"><label className="field-label mb-0">Make it yours</label><span className="text-[10px] text-zinc-500">+{money(fees.customization_fee)}</span></div><div className="grid grid-cols-[1fr_100px] gap-2"><input maxLength={14} value={customization.name} onChange={(e) => set({ name: e.target.value.replace(/[^a-zA-Z\s]/g, "") })} className="input uppercase" placeholder="NAME ON BACK" aria-label="Custom name"/><input maxLength={2} inputMode="numeric" value={customization.number} onChange={(e) => set({ number: e.target.value.replace(/\D/g, "") })} className="input text-center" placeholder="10" aria-label="Squad number"/></div><p className="mt-2 text-[9px] text-zinc-500">Names and numbers are heat-pressed to order.</p></div>
+    <div className="container customizer-layout py-9 md:py-14">
+      <div className="preview-column">
+        <div className="preview-panel" onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)} onTouchEnd={(event) => { const end = event.changedTouches[0]?.clientX; if (touchStart !== null && end !== undefined && Math.abs(end - touchStart) > 36) step(end < touchStart ? 1 : -1); setTouchStart(null); }}>
+          {pageSection?.image_url && <img src={pageSection.image_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-15"/>}
+          <div className="preview-stage">{picture(view, "h-full w-full drop-shadow-[0_30px_34px_rgba(0,0,0,.48)]")}</div>
+          <span className="absolute left-4 top-4 z-10 bg-black/60 px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-[#ccff00]">{product.kits.length > 1 ? `${kit.label} · ` : ""}{view.label}{!view.url ? " design preview" : ""}</span>
+        </div>
+        {views.length > 1 && <div className="mt-3 flex gap-2 overflow-x-auto">{views.map((entry) => <button key={entry.id} type="button" onClick={() => setViewId(entry.id)} aria-label={`View ${entry.label}`} aria-pressed={entry.id === view.id} className={`w-[72px] shrink-0 border p-1 text-[9px] font-bold ${entry.id === view.id ? "border-lime" : "border-white/15"}`}><span className="block h-16 overflow-hidden bg-[#202023]">{picture(entry, "h-full w-full")}</span><span className="mt-1 block truncate">{entry.label}</span></button>)}</div>}
+      </div>
+      <div className="customizer-controls">
+        <div className="eyebrow">{pageSection?.title || pageSettings?.product_page_badge || product.club}</div>
+        <h1 className="display mt-3 text-4xl md:text-5xl">{product.name}</h1>
+        <div className="mt-5 flex flex-wrap items-center gap-3"><span className="text-2xl font-extrabold">{money(unit)}</span>{product.oldPrice && <span className="text-xs text-zinc-500 line-through">{money(product.oldPrice)}</span>}{product.badge && <span className="border border-white/15 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-lime">{product.badge}</span>}</div>
+        <p className="mt-4 text-xs leading-6 text-zinc-400">{product.description}</p>
+        {pageSection?.subtitle && <p className="mt-2 text-[11px] leading-5 text-zinc-500">{pageSection.subtitle}</p>}
+        {soldOut ? <p className="notice mt-4">This jersey is sold out right now.</p> : product.stock !== undefined && product.stock <= 5 && <p className="mt-3 text-[11px] font-bold text-lime">Only {product.stock} left in stock</p>}
+
+        {product.kits.length > 1 && <div className="mt-7 border-t border-white/10 pt-6"><div className="field-label">Choose kit <span className="text-lime">{kit.label}</span></div><div className="flex flex-wrap gap-2">{product.kits.map((entry) => <button key={entry.key} type="button" onClick={() => { setKitKey(entry.key); setViewId("front"); }} aria-pressed={entry.key === kit.key} className={`flex items-center gap-2 border p-2 pr-4 text-xs font-bold ${entry.key === kit.key ? "border-lime bg-lime/5" : "border-white/10"}`}><img src={entry.front} alt="" className="h-12 w-10 object-cover"/>{entry.label}</button>)}</div></div>}
+
+        {!gear && <div className="mt-7 border-t border-white/10 pt-6"><div className="mb-3 flex items-center justify-between"><span className="field-label mb-0">Choose your fit</span><span className="text-[10px] text-zinc-500">Player fit runs slim</span></div><div className="grid grid-cols-2 gap-2">{(["Fan Edition", "Player Edition"] as const).map((option) => <button key={option} type="button" onClick={() => set({ edition: option })} className={`border p-3 text-left transition ${edition === option ? "border-lime bg-lime/5" : "border-white/10 hover:border-white/40"}`}><span className="flex items-center justify-between text-xs font-bold">{option}{edition === option && <Check size={14} className="text-lime"/>}</span><span className="mt-1 block text-[9px] text-zinc-500">{option === "Fan Edition" ? "Regular fit · Everyday comfort" : "Slim fit · Micro-mesh performance"}</span></button>)}</div></div>}
+
+        <div className="mt-6"><div className="mb-3 flex items-center justify-between"><span className="field-label mb-0">Select size <span className="text-lime">{customization.size}</span></span><button type="button" onClick={() => setShowSizes(true)} className="inline-flex items-center gap-1 text-[10px] text-zinc-300 underline underline-offset-4"><Ruler size={12}/> Size chart</button></div><div className="flex flex-wrap gap-2">{ALL_SIZES.map((size) => <button key={size} type="button" disabled={!product.sizes.includes(size)} onClick={() => set({ size })} className={`size-btn disabled:cursor-not-allowed disabled:line-through disabled:opacity-30 ${customization.size === size ? "selected" : ""}`}>{size}</button>)}</div></div>
+
+        {!gear && <>
+        <div className="mt-7 border-t border-white/10 pt-6"><div className="mb-3 flex items-center justify-between"><span className="field-label mb-0">Make it yours</span><span className="text-[10px] text-zinc-500">+{money(fees.customization_fee)}</span></div><div className="grid grid-cols-[1fr_100px] gap-2"><input maxLength={14} value={customization.name} onChange={(event) => setPrint({ name: event.target.value.replace(/[^a-zA-Z ]/g, "") })} className="input uppercase" placeholder="NAME ON BACK" aria-label="Custom name"/><input maxLength={2} inputMode="numeric" value={customization.number} onChange={(event) => setPrint({ number: event.target.value.replace(/\D/g, "") })} className="input text-center" placeholder="10" aria-label="Squad number"/></div><p className="mt-2 text-[9px] text-zinc-500">Names and numbers are heat-pressed to order.</p></div>
         <div className="mt-6 border-t border-white/10 pt-6"><div className="mb-3 flex items-center justify-between"><label className="field-label mb-0">Sleeve patches</label><span className="text-[10px] text-zinc-500">+{money(fees.patch_fee)} each</span></div><div className="grid gap-2">{badges.map((badge) => <label key={badge} className="flex cursor-pointer items-center gap-3 border border-white/10 px-3 py-3 text-[11px] hover:border-white/30"><input type="checkbox" checked={customization.patches.includes(badge)} onChange={(e) => set({ patches: e.target.checked ? [...customization.patches, badge] : customization.patches.filter((value) => value !== badge) })} className="accent-lime"/><span className="flex-1">{badge}</span><span className="text-zinc-500">{money(fees.patch_fee)}</span></label>)}</div></div>
-        <div className="mt-7 hidden gap-2 md:flex"><button onClick={() => add(false)} className="button button-lime flex-1">{added ? "Added to bag ✓" : "Add to cart"}</button><button onClick={() => add(true)} className="button button-outline flex-1">Order now</button></div><div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 text-[9px] text-zinc-400"><div className="flex items-center gap-2"><Truck size={14} className="text-lime"/> {String(pageSettings?.product_page_delivery_note || "Delivery in 2?4 days")}</div><div className="flex items-center gap-2"><ShieldCheck size={14} className="text-lime"/> Secure checkout</div></div>
-      </div></div>
-    <div className="mobile-cta"><div className="mr-1 min-w-[78px]"><div className="text-[9px] text-zinc-400">LIVE PRICE</div><strong className="text-sm">{money(total)}</strong></div><button onClick={() => add(false)} className="button button-outline">{added ? "Added ✓" : "Add to cart"}</button><button onClick={() => add(true)} className="button button-lime">Order now</button></div>
+        </>}
+
+        <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5"><span className="field-label mb-0">Quantity</span><div className="flex h-10 items-center border border-white/15"><button type="button" className="px-3 disabled:opacity-30" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)} aria-label="Decrease quantity"><Minus size={13}/></button><span className="min-w-[32px] text-center text-xs font-bold">{quantity}</span><button type="button" className="px-3 disabled:opacity-30" disabled={quantity >= maxQuantity} onClick={() => setQuantity(quantity + 1)} aria-label="Increase quantity"><Plus size={13}/></button></div></div>
+        <div className="mt-6 hidden gap-2 md:flex"><button type="button" disabled={soldOut} onClick={() => add(false)} className="button button-lime flex-1 disabled:opacity-40">{soldOut ? "Sold out" : added ? "Added to bag ✓" : `Add to cart · ${money(unit * quantity)}`}</button><button type="button" disabled={soldOut} onClick={() => add(true)} className="button button-outline flex-1 disabled:opacity-40">Order now</button></div>
+        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 text-[9px] text-zinc-400"><div className="flex items-center gap-2"><Truck size={14} className="text-lime"/> {String(pageSettings?.product_page_delivery_note || "Delivery in 2–4 days")}</div><div className="flex items-center gap-2"><ShieldCheck size={14} className="text-lime"/> Secure checkout</div></div>
+      </div>
+    </div>
+    <div className="mobile-cta"><div className="mr-1 min-w-[78px]"><div className="text-[9px] text-zinc-400">LIVE PRICE</div><strong className="text-sm">{money(unit * quantity)}</strong></div><button type="button" disabled={soldOut} onClick={() => add(false)} className="button button-outline disabled:opacity-40">{added ? "Added ✓" : "Add to cart"}</button><button type="button" disabled={soldOut} onClick={() => add(true)} className="button button-lime disabled:opacity-40">{soldOut ? "Sold out" : "Order now"}</button></div>
     {showSizes && <div className="overlay z-[90] grid place-items-center p-4" onClick={() => setShowSizes(false)}><div role="dialog" aria-modal="true" aria-label="Size chart" onClick={(e) => e.stopPropagation()} className="w-full max-w-[560px] border border-white/10 bg-[#161618] p-5 sm:p-7"><div className="flex items-start justify-between"><div><div className="eyebrow">Find your fit</div><h2 className="display mt-2 text-3xl">Size guide</h2></div><button aria-label="Close size chart" onClick={() => setShowSizes(false)} className="text-xl">×</button></div><p className="mt-3 text-xs leading-5 text-zinc-400">{String(pageSettings?.product_page_size_note || "Measurements are garment measurements in inches. For a relaxed fit, size up.")}</p><div className="mt-5 overflow-x-auto"><table className="w-full text-left text-[11px]"><thead><tr className="border-b border-white/10 text-zinc-400">{["Size", "Chest", "Length", "Shoulder"].map((head) => <th key={head} className="py-3 pr-3">{head}</th>)}</tr></thead><tbody>{[["S","36","27","16"],["M","38","28","17"],["L","40","29","18"],["XL","42","30","19"],["XXL","44","31","20"]].map((row) => <tr key={row[0]} className="border-b border-white/5">{row.map((item, index) => <td key={index} className="py-3 pr-3">{item}{index > 0 && '"'}</td>)}</tr>)}</tbody></table></div><button onClick={() => setShowSizes(false)} className="button button-lime mt-5 w-full">Got it</button></div></div>}
   </>;
 }

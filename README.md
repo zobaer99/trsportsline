@@ -33,7 +33,13 @@ Create an admin dashboard login from the Laravel directory:
 php artisan admin:create-user
 ```
 
-Open the dashboard at `http://localhost:3000/admin` after starting Next.js and Laravel. Dashboard login issues a scoped Sanctum token. Admin APIs cover products/variants/stock, orders, pricing tables, page sections, media uploads, banners, coupons, reviews, delivery charges, and store/tracking settings. Product variants store available sizes in `variants.sizes`.
+Open the dashboard at `http://localhost:3000/admin` after starting Next.js and Laravel. Dashboard login issues a scoped Sanctum token. Admin APIs cover products/variants/stock, orders, pricing tables, page sections, media uploads, banners, coupons, reviews, delivery charges, and store/tracking settings. Product variants store available sizes in `variants.sizes`. Product image management uses `image_url` for the front photo, `back_image_url` for the back, and optional `gallery_images` URLs for extra photos.
+
+## Kits, cart and gallery
+
+A product's main front/back photos are its home kit. Away and third kits are optional and added in **Admin → Products**, each with its own photos and colours. When a kit has no back photo the storefront draws one in the kit colours. `/cart` and `/checkout` price the bag through `POST /api/orders/quote`, which also validates coupons. The homepage gallery is listed in `lib/gallery.ts`, with its images in `public/gallery`; its heading, order and visibility are the `gallery` homepage section in admin.
+
+After pulling an update, run `php artisan migrate` in the Laravel directory, then rebuild the frontend.
 
 ## Storefront/API routes
 
@@ -41,7 +47,7 @@ Open the dashboard at `http://localhost:3000/admin` after starting Next.js and L
 - `GET /api/banners`, `GET /api/delivery-zones`, `GET /api/settings/storefront`, `GET /api/settings/tracking`
 - `GET /api/content/{home|product}`, `POST /api/account/register|login|guest-login`
 - `GET|PUT /api/account/profile`, `GET /api/account/orders`
-- `POST /api/orders`, `POST /api/orders/track`, `POST /api/custom-orders`
+- `POST /api/orders/quote`, `POST /api/orders`, `POST /api/orders/track`, `POST /api/custom-orders`
 - `/api/admin/*` routes require a scoped admin Sanctum token; customer tokens cannot access the admin endpoints.
 - `GET /api/tracking/capi-settings` is private and only accepts the configured service bearer token.
 
@@ -49,7 +55,7 @@ Open the dashboard at `http://localhost:3000/admin` after starting Next.js and L
 
 Set `FACEBOOK_GRAPH_VERSION`, `NEXT_PUBLIC_FACEBOOK_PIXEL_ID`, `NEXT_PUBLIC_GTM_ID`, `FB_CAPI_ACCESS_TOKEN`, and optionally `FB_TEST_EVENT_CODE`; or save the Pixel ID, CAPI token, test code, GTM ID, and global SEO fields in admin settings. Browser events and server events use the same `event_id`. Meta's Graph API version defaults to `v27.0` and remains environment-configurable.
 
-Bangladesh checkout validates `01[3-9]XXXXXXXX`, loads delivery charges from Laravel, and requires bKash/Nagad delivery-charge advance on custom name/number orders while that rule is enabled. Wallet checkout asks for a transaction ID and marks it pending review for admin verification. SSLCommerz checkout is shown as unavailable until its gateway and callback are integrated. Courier name and tracking details can be managed in admin; Steadfast/Pathao booking adapters still need provider accounts, credentials, and implementation.
+Bangladesh checkout validates `01[3-9]XXXXXXXX`, loads delivery charges from Laravel, and requires bKash/Nagad delivery-charge advance on custom name/number orders while that rule is enabled. Wallet checkout asks for a transaction ID and marks it pending review for admin verification. SSLCommerz is left out of checkout until its gateway and callback are integrated. Courier name and tracking details can be managed in admin; Steadfast/Pathao booking adapters still need provider accounts, credentials, and implementation.
 
 ## SEO
 
@@ -66,12 +72,12 @@ npm install --include=dev
 npm run build
 ```
 
-Set `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` before building. For this domain, use `https://trsportsline.axeocon.com` for the site URL and, if Laravel is hosted on its own subdomain, `https://api.trsportsline.axeocon.com/api` for the API URL. Add the private tracking variables in the cPanel app environment; keep them out of Git and never prefix them with `NEXT_PUBLIC_`. Restart the Node.js app after the build.
+Set `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` before building. For this domain, use `https://trsportsline.com` for the site URL and, if Laravel is hosted on its own subdomain, `https://api.trsportsline.com/api` for the API URL. Add the private tracking variables in the cPanel app environment; keep them out of Git and never prefix them with `NEXT_PUBLIC_`. Restart the Node.js app after the build.
 
-For Laravel, create an API subdomain whose document root points to the repository's `laravel/public` directory. Create a MySQL database and user in cPanel, put their values in `laravel/.env` on the server, set `APP_URL` to the API subdomain and `FRONTEND_URL` to `https://trsportsline.axeocon.com`, then install PHP dependencies and initialize the app:
+For Laravel, create an API subdomain whose document root points to the repository's `laravel/public` directory. Create a MySQL database and user in cPanel, put their values in `laravel/.env` on the server, set `APP_URL` to the API subdomain and `FRONTEND_URL` to `https://trsportsline.com`, then install PHP dependencies and initialize the app:
 
 ```bash
-cd ~/trsportsline.axeocon.com/trsportsline/laravel
+cd ~/trsportsline.com/trsportsline/laravel
 php composer.phar install --no-dev --optimize-autoloader
 php artisan key:generate
 php artisan migrate --seed

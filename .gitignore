@@ -13,3 +13,6 @@ laravel/storage/**
 !laravel/storage/**/
 !laravel/storage/**/.gitignore
 *.tsbuildinfo
+
+# Source photos and private documents; web copies live in public/gallery
+TR Sportsline/

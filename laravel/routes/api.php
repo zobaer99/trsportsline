@@ -28,6 +28,7 @@ Route::get('/content/{page}', [StorefrontController::class, 'sections']);
 Route::get('/pricing', [PricingController::class, 'index']);
 Route::get('/settings/storefront', [StorefrontController::class, 'settings']);
 Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:30,1');
+Route::post('/orders/quote', [OrderController::class, 'quote'])->middleware('throttle:90,1');
 Route::post('/orders/track', [OrderController::class, 'track'])->middleware('throttle:20,1');
 Route::post('/custom-orders', [CustomOrderController::class, 'store'])->middleware('throttle:10,1');
 Route::get('/settings/tracking', [TrackingSettingsController::class, 'publicSettings']);

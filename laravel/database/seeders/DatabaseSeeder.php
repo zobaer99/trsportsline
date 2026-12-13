@@ -71,6 +71,7 @@ class DatabaseSeeder extends Seeder
             $sections = [
                 ['home', 'hero', 'Made for your|match day.', 'Premium football and cricket jerseys built around your colours, crest and squad.', '', '', 'Shop the lineup', '/#shop', 0],
                 ['home', 'categories', 'Choose your fit.', 'Explore the TR Sports Line collections.', '', '', '', '', 10],
+                ['home', 'gallery', 'Our work.', 'Real kits we have designed, printed and delivered.', '', '', '', '', 25],
                 ['home', 'trending', 'Trending kits.', 'The line-up fans are wearing now.', '', '', 'Shop all', '/#shop', 20],
                 ['home', 'team_promo', 'Your team. Your colours. Your kit.', 'Custom names, numbers and club crests. Team jerseys from $18 each for orders of 10 or more.', '', '', 'Create your kit', '/custom-jersey', 30],
                 ['home', 'new_drops', 'New drops.', 'Fresh kits, just off the press.', '', '', 'View collection', '/#shop', 40],
