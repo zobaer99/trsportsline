@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(GallerySeeder::class);
+
         $products = [
             ['custom-team-kit', 'Custom Team Performance Kit', 'Made for your squad', 'Custom Team Jerseys', 'Fan Edition', 18, '/products/custom-team-kit.webp', 'FROM $18', 'Custom team jerseys start at $18 per piece for orders of 10 or more. Add your team colors, crest, names and numbers.'],
             ['legacy-cross-kit', 'TR Legacy Cross Jersey', 'TR Football Club', 'Retro Classics', 'Fan Edition', 24, '/products/legacy-cross-kit.webp', 'TR SIGNATURE', 'A crisp heritage look with a comfortable fan fit, made for the stands and the street.'],

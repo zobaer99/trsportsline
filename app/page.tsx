@@ -4,7 +4,7 @@ import ProductCard from "@/components/ProductCard";
 import CategoryPills from "@/components/CategoryPills";
 import HeroCarousel from "@/components/HeroCarousel";
 import Gallery from "@/components/Gallery";
-import { getCatalogProducts, getCustomerReviews, getHeroBanners, getPageSections, type StoreSection } from "@/lib/catalog";
+import { getCatalogProducts, getCustomerReviews, getGallery, getHeroBanners, getPageSections, type StoreSection } from "@/lib/catalog";
 
 const categories = [
   { title: "Player\nEdition", image: "/products/blue-heritage-kit.webp", href: "/category/player-edition" },
@@ -15,7 +15,7 @@ const categories = [
 ];
 
 export default async function HomePage() {
-  const [products, banners, reviews, fetchedSections] = await Promise.all([getCatalogProducts(), getHeroBanners(), getCustomerReviews(), getPageSections("home")]);
+  const [products, banners, reviews, fetchedSections, galleryItems] = await Promise.all([getCatalogProducts(), getHeroBanners(), getCustomerReviews(), getPageSections("home"), getGallery()]);
   const defaults: StoreSection[] = [
     { page: "home", section_key: "hero", title: "Custom made.|Match ready.", subtitle: "Premium jerseys for football, cricket and every squad in between.", sort_order: 0, is_active: true },
     { page: "home", section_key: "categories", title: "Find your fit.", subtitle: "Your game. Your gear.", sort_order: 10, is_active: true },
@@ -41,7 +41,7 @@ export default async function HomePage() {
   return <main>
     {visible("hero") && <HeroCarousel banners={banners} products={products} section={home("hero")}/>}
     {visible("features") && <div className="feature-strip container">{featureCopy.map((copy, index) => { const Icon = [Truck, BadgeCheck, CreditCard, MessageCircle][index % 4]; return <div className="feature" key={`${copy}-${index}`}><Icon size={17}/>{copy}</div>; })}</div>}
-    {contentKeys.filter(visible).map((key) => key === "gallery" ? <Gallery key={key} title={home(key)?.title} subtitle={home(key)?.subtitle}/> : key === "categories" ? <section id="categories" key={key} className="section pb-3"><div className="container">
+    {contentKeys.filter(visible).map((key) => key === "gallery" ? <Gallery key={key} items={galleryItems} title={home(key)?.title} subtitle={home(key)?.subtitle}/> : key === "categories" ? <section id="categories" key={key} className="section pb-3"><div className="container">
       <div className="section-head"><div><div className="eyebrow">{home(key)?.subtitle || "Your game. Your gear."}</div><h2 className="display section-title">{home(key)?.title || "Find your fit."}</h2></div><Link href="/#shop" className="hidden items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-lime sm:flex">All categories <ArrowRight size={14}/></Link></div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{categoryCards.map((category) => <Link href={category.href} key={category.title} className="category-card"><img src={category.image} alt="" loading="lazy"/><span>{category.title.split(" ").map((line, i) => <span key={`${line}-${i}`} className="block">{line}</span>)}</span><span className="absolute right-3 top-3 z-10 grid h-7 w-7 place-items-center rounded-full border border-white/40 text-sm">↗</span></Link>)}</div>
     </div></section> : key === "trending" ? <section id="shop" key={key} className="section"><div className="container">

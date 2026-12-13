@@ -1,3 +1,4 @@
+import { fallbackGallery } from "@/lib/gallery";
 export type KitKey = "home" | "away" | "third";
 export type Kit = { key: KitKey; label: string; front: string; back?: string; color: string; accent: string };
 export type Product = { slug: string; name: string; club: string; category: string; price: number; oldPrice?: number; image: string; kits: Kit[]; gallery: string[]; sizes: string[]; stock?: number; badge?: string; edition: "Fan Edition" | "Player Edition"; description: string; metaTitle?: string; metaDescription?: string; ratingValue?: number; reviewCount?: number };
@@ -62,6 +63,15 @@ export async function getHeroBanners(): Promise<HeroBanner[]> {
   if (!api) return [];
   try { const response = await fetch(`${api.replace(/\/$/, "")}/banners`, { next: { revalidate: 300 } }); if (!response.ok) return []; const payload = await response.json(); const rows = payload.data || payload; return Array.isArray(rows) ? rows : []; }
   catch { return []; }
+}
+
+export type GalleryItem = { id?: number; type: "jersey" | "team" | "banner"; title: string; sport?: string | null; front_image: string; back_image?: string | null; color?: string | null; accent?: string | null };
+/** The bundled list is only for when the API cannot be reached; an emptied gallery stays empty. */
+export async function getGallery(): Promise<GalleryItem[]> {
+  const api = process.env.NEXT_PUBLIC_API_URL;
+  if (!api) return fallbackGallery;
+  try { const response = await fetch(`${api.replace(/\/$/, "")}/gallery`, { next: { revalidate: 60 } }); if (!response.ok) return fallbackGallery; const payload = await response.json(); return Array.isArray(payload.data) ? payload.data : fallbackGallery; }
+  catch { return fallbackGallery; }
 }
 
 export type CustomerReview = { id: number; customer_name: string; district: string; review: string; photo_url?: string; rating: number; is_verified: boolean };

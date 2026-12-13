@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DeliveryZone;
+use App\Models\GalleryItem;
 use App\Models\HeroBanner;
 use App\Models\StoreSetting;
 use App\Models\StoreSection;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 class StorefrontController extends Controller
 {
     public function deliveryZones(): JsonResponse { return response()->json(['data' => DeliveryZone::where('is_active', true)->orderBy('id')->get(['name','charge','is_active'])])->header('Cache-Control', 'public, max-age=300'); }
+    public function gallery(): JsonResponse { return response()->json(['data' => GalleryItem::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get()])->header('Cache-Control', 'public, max-age=60'); }
     public function banners(): JsonResponse { return response()->json(['data' => HeroBanner::where('is_active', true)->orderBy('sort_order')->get()])->header('Cache-Control', 'public, max-age=300'); }
     public function sections(string $page): JsonResponse
     {

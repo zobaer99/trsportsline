@@ -37,7 +37,7 @@ Open the dashboard at `http://localhost:3000/admin` after starting Next.js and L
 
 ## Kits, cart and gallery
 
-A product's main front/back photos are its home kit. Away and third kits are optional and added in **Admin → Products**, each with its own photos and colours. When a kit has no back photo the storefront draws one in the kit colours. `/cart` and `/checkout` price the bag through `POST /api/orders/quote`, which also validates coupons. The homepage gallery is listed in `lib/gallery.ts`, with its images in `public/gallery`; its heading, order and visibility are the `gallery` homepage section in admin.
+A product's main front/back photos are its home kit. Away and third kits are optional and added in **Admin → Products**, each with its own photos and colours. When a kit has no back photo the storefront draws one in the kit colours. `/cart` and `/checkout` price the bag through `POST /api/orders/quote`, which also validates coupons. Gallery photos are managed in **Admin → Gallery** (`gallery_items` table); the section heading, order and visibility are the `gallery` homepage section. To load the starter photos from `public/gallery`, run `php artisan db:seed --class=GallerySeeder`. It only fills an empty gallery. Do not run the full `db:seed` on a live store: it resets sample products and store settings.
 
 After pulling an update, run `php artisan migrate` in the Laravel directory, then rebuild the frontend.
 

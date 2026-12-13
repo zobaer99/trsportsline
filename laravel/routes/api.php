@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProductController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\HeroBannerController;
 use App\Http\Controllers\Admin\StoreSettingsController;
 use App\Http\Controllers\CustomOrderController;
@@ -23,6 +24,7 @@ Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{slug}', [ProductController::class, 'show']);
 Route::get('/reviews', [ReviewController::class, 'index']);
 Route::get('/delivery-zones', [StorefrontController::class, 'deliveryZones']);
+Route::get('/gallery', [StorefrontController::class, 'gallery']);
 Route::get('/banners', [StorefrontController::class, 'banners']);
 Route::get('/content/{page}', [StorefrontController::class, 'sections']);
 Route::get('/pricing', [PricingController::class, 'index']);
@@ -49,6 +51,7 @@ Route::middleware(['auth:sanctum', 'admin.user'])->prefix('admin')->group(functi
     Route::post('/logout', [AdminAuthController::class, 'logout']);
     Route::apiResource('products', AdminProductController::class);
     Route::apiResource('banners', HeroBannerController::class);
+    Route::apiResource('gallery', GalleryController::class)->parameters(['gallery' => 'item']);
     Route::apiResource('coupons', CouponController::class);
     Route::apiResource('reviews', AdminReviewController::class);
     Route::get('/orders', [AdminOrderController::class, 'index']);
