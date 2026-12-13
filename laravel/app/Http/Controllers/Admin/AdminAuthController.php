@@ -16,7 +16,8 @@ class AdminAuthController extends Controller
         $data = $request->validate(['email' => ['required','email'], 'password' => ['required','string']]);
         $user = User::where('email', $data['email'])->first();
         if (!$user || !Hash::check($data['password'], $user->password)) throw ValidationException::withMessages(['email' => 'The email or password is incorrect.']);
-        $user->tokens()->where('name', 'admin-dashboard')->delete();
+        // Keep other signed-in devices working; only clear out old sessions.
+        $user->tokens()->where('name', 'admin-dashboard')->where('created_at', '<', now()->subDays(30))->delete();
         return response()->json(['token' => $user->createToken('admin-dashboard', ['admin'])->plainTextToken, 'user' => $user->only(['id','name','email'])]);
     }
 

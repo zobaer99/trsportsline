@@ -39,7 +39,7 @@ export default function GalleryPanel({ items, save, upload }: { items: GalleryRo
         <div className="mt-2 flex items-center gap-3 text-[11px] font-bold">
           <button type="button" className="text-lime-800" onClick={() => { const { id, ...rest } = item; setEditing(id); setForm(rest); setProblem(""); document.getElementById("gallery-form")?.scrollIntoView({ behavior: "smooth" }); }}>Edit</button>
           <button type="button" className="text-slate-500" onClick={() => void save(`/admin/gallery/${item.id}`, "PATCH", { is_active: !item.is_active }, "Visibility updated.")}>{item.is_active ? "Visible" : "Hidden"}</button>
-          <button type="button" aria-label={`Delete ${item.title}`} className="ml-auto text-slate-400 hover:text-red-600" onClick={() => { if (window.confirm(`Delete "${item.title}" from the gallery?`)) void save(`/admin/gallery/${item.id}`, "DELETE", {}, "Gallery photo deleted."); }}><Trash2 size={14}/></button>
+          <button type="button" aria-label={`Delete ${item.title}`} className="ml-auto flex items-center gap-1 text-red-600" onClick={() => { if (window.confirm(`Delete "${item.title}" from the gallery?`)) void save(`/admin/gallery/${item.id}`, "DELETE", {}, "Gallery photo deleted."); }}><Trash2 size={13}/> Delete</button>
         </div>
       </article>)}
       {!items.length && <p className="col-span-full rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">No gallery photos yet.</p>}

@@ -40,7 +40,7 @@ class DatabaseSeeder extends Seeder
         }
 
         foreach ([['Inside Dhaka', 3], ['Sub-Dhaka', 4], ['Outside Dhaka', 6]] as [$name, $charge]) {
-            DeliveryZone::updateOrCreate(['name' => $name], ['charge' => $charge, 'is_active' => true]);
+            DeliveryZone::updateOrCreate(['name' => $name], ['charge' => $charge, 'is_active' => true, 'country' => 'BD']);
         }
 
         if (PriceTableGroup::count() === 0) {
@@ -78,7 +78,7 @@ class DatabaseSeeder extends Seeder
                 ['home', 'team_promo', 'Your team. Your colours. Your kit.', 'Custom names, numbers and club crests. Team jerseys from $18 each for orders of 10 or more.', '', '', 'Create your kit', '/custom-jersey', 30],
                 ['home', 'new_drops', 'New drops.', 'Fresh kits, just off the press.', '', '', 'View collection', '/#shop', 40],
                 ['home', 'reviews', 'Worn with pride.', 'From our stands to yours.', '', '', '', '', 50],
-                ['home', 'features', 'Store benefits', '', 'Nationwide delivery|Quality checked kits|bKash · Nagad · COD|Real human support', '', '', '', 5],
+                ['home', 'features', 'Store benefits', '', 'Worldwide shipping|Quality checked kits|Secure payment options|Real human support', '', '', '', 5],
                 ['product', 'product_message', 'Built for the match.', 'Choose your edition, size and personal details. Your live total updates as you customize.', '', '', '', '', 0],
             ];
             foreach ($sections as [$page, $key, $title, $subtitle, $body, $image, $buttonLabel, $buttonUrl, $order]) StoreSection::create(['page' => $page, 'section_key' => $key, 'title' => $title, 'subtitle' => $subtitle, 'body' => $body, 'image_url' => $image ?: null, 'button_label' => $buttonLabel ?: null, 'button_url' => $buttonUrl ?: null, 'sort_order' => $order, 'is_active' => true]);
@@ -94,13 +94,13 @@ class DatabaseSeeder extends Seeder
             ['seo_site_description', 'Custom football and cricket jerseys, team kits and sportswear from $18.', false],
             ['seo_site_keywords', 'football jerseys, cricket jerseys, custom team kits, TR Sports Line', false],
             ['product_page_badge', 'Customize your match-day kit', false],
-            ['product_page_delivery_note', 'Delivery across Bangladesh in 2–4 days.', false],
+            ['product_page_delivery_note', 'Worldwide shipping. Delivery time depends on your country.', false],
             ['product_page_size_note', 'Measurements are garment measurements in inches.', false],
             ['footer_tagline', 'Built for the match. Made for your team.', false],
             ['footer_logo_url', '/brand/tr-crest.webp', false],
-            ['footer_address', 'Dhaka, Bangladesh · Delivery nationwide', false],
+            ['footer_address', 'Made in Bangladesh · Shipping to the USA and worldwide', false],
             ['footer_phone', '', false], ['footer_email', '', false],
-            ['footer_whatsapp', '8801700000000', false], ['footer_instagram', 'https://instagram.com', false], ['footer_facebook', 'https://facebook.com', false],
+            ['footer_whatsapp', '', false], ['footer_instagram', 'https://instagram.com', false], ['footer_facebook', 'https://facebook.com', false],
         ] as [$key, $value, $secret]) {
             StoreSetting::updateOrCreate(['key' => $key], ['value' => $value, 'is_secret' => $secret]);
         }

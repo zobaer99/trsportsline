@@ -34,7 +34,7 @@ class OrderPricing
 
         $lines = []; $subtotal = 0; $hasCustom = false; $requested = [];
         foreach (array_values($items) as $item) {
-            $query = Product::where('slug', $item['product_slug'])->where('is_active', true);
+            $query = Product::query()->visible()->where('slug', $item['product_slug']);
             $product = ($lock ? $query->lockForUpdate() : $query)->first();
             if (!$product) $this->fail('items', 'A product in your bag is no longer available. Please remove it and try again.');
 

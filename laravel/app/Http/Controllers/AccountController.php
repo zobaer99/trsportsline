@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -12,8 +13,9 @@ class AccountController extends Controller
 {
     public function register(Request $request): JsonResponse
     {
+        Phone::clean($request);
         $existing = Customer::where('phone', $request->input('phone'))->first();
-        $phoneRules = ['required','regex:/^01[3-9][0-9]{8}$/'];
+        $phoneRules = ['required', Phone::RULE];
         if (!$existing || !$existing->is_guest) $phoneRules[] = 'unique:customers,phone';
         $data = $request->validate(['name' => ['required','string','max:120'], 'phone' => $phoneRules, 'email' => ['nullable','email','max:255'], 'password' => ['required','string','min:8','confirmed']]);
         $customer = $existing && $existing->is_guest ? $existing : new Customer();
@@ -24,7 +26,8 @@ class AccountController extends Controller
 
     public function login(Request $request): JsonResponse
     {
-        $data = $request->validate(['phone' => ['required','regex:/^01[3-9][0-9]{8}$/'], 'password' => ['required','string']]);
+        Phone::clean($request);
+        $data = $request->validate(['phone' => ['required', Phone::RULE], 'password' => ['required','string']]);
         $customer = Customer::where('phone', $data['phone'])->where('is_guest', false)->first();
         if (!$customer || !$customer->password || !Hash::check($data['password'], $customer->password)) {
             throw ValidationException::withMessages(['phone' => 'The phone number or password is incorrect.']);
@@ -34,7 +37,8 @@ class AccountController extends Controller
 
     public function guestLogin(Request $request): JsonResponse
     {
-        $data = $request->validate(['phone' => ['required','regex:/^01[3-9][0-9]{8}$/'], 'access_code' => ['required','string','size:10']]);
+        Phone::clean($request);
+        $data = $request->validate(['phone' => ['required', Phone::RULE], 'access_code' => ['required','string','size:10']]);
         $customer = Customer::where('phone', $data['phone'])->where('is_guest', true)->first();
         if (!$customer || !$customer->guest_access_token || !Hash::check(strtoupper($data['access_code']), $customer->guest_access_token)) {
             throw ValidationException::withMessages(['access_code' => 'The phone number or guest access code is incorrect.']);

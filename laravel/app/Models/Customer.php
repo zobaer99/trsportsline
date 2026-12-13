@@ -10,7 +10,7 @@ class Customer extends Authenticatable
 {
     use HasApiTokens;
 
-    protected $fillable = ['name', 'phone', 'email', 'district', 'address', 'password', 'guest_access_token', 'is_guest'];
+    protected $fillable = ['name', 'phone', 'email', 'district', 'address', 'password', 'guest_access_token', 'is_guest', 'country', 'state', 'postal_code'];
     protected $hidden = ['password', 'remember_token', 'guest_access_token'];
     protected $casts = ['is_guest' => 'boolean', 'password' => 'hashed'];
 

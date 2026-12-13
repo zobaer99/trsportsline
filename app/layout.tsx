@@ -9,8 +9,8 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   let title = "TR Sports Line — Built for the Match";
-  let description = "Premium football and cricket jerseys, custom team kits and sports gear. Made for match day in Bangladesh.";
-  let keywords = ["football jerseys", "cricket jerseys", "custom team kits", "Bangladesh"];
+  let description = "Premium football and cricket jerseys, custom team kits and sports gear. Shipping to the USA and worldwide.";
+  let keywords = ["football jerseys", "cricket jerseys", "custom team kits", "USA", "worldwide shipping"];
   const api = process.env.NEXT_PUBLIC_API_URL;
   if (api) {
     try {

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProductController;
+use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\HeroBannerController;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{slug}', [ProductController::class, 'show']);
 Route::get('/reviews', [ReviewController::class, 'index']);
+Route::get('/categories', [StorefrontController::class, 'categories']);
 Route::get('/delivery-zones', [StorefrontController::class, 'deliveryZones']);
 Route::get('/gallery', [StorefrontController::class, 'gallery']);
 Route::get('/banners', [StorefrontController::class, 'banners']);
@@ -51,6 +53,7 @@ Route::middleware(['auth:sanctum', 'admin.user'])->prefix('admin')->group(functi
     Route::post('/logout', [AdminAuthController::class, 'logout']);
     Route::apiResource('products', AdminProductController::class);
     Route::apiResource('banners', HeroBannerController::class);
+    Route::apiResource('categories', CategoryController::class);
     Route::apiResource('gallery', GalleryController::class)->parameters(['gallery' => 'item']);
     Route::apiResource('coupons', CouponController::class);
     Route::apiResource('reviews', AdminReviewController::class);
@@ -64,4 +67,5 @@ Route::middleware(['auth:sanctum', 'admin.user'])->prefix('admin')->group(functi
     Route::put('/sections', [StoreContentController::class, 'update']);
     Route::get('/media', [MediaController::class, 'index']);
     Route::post('/media', [MediaController::class, 'store']);
+    Route::delete('/media/{name}', [MediaController::class, 'destroy']);
 });

@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { HeroBanner, Product, StoreSection } from "@/lib/catalog";
-import { money, products as fallbackProducts } from "@/lib/catalog";
+import { money } from "@/lib/catalog";
 
 export default function HeroCarousel({ banners, products: catalog, section }: { banners: HeroBanner[]; products: Product[]; section?: StoreSection }) {
-  const featured = catalog.length ? catalog.slice(0, 4) : fallbackProducts.slice(0, 4);
+  const featured = catalog.slice(0, 4);
   const slideCount = Math.max(featured.length, banners.length, 1);
   const [active, setActive] = useState(0);
   const [touchStart, setTouchStart] = useState<number | null>(null);
-  const product = featured[active % featured.length];
+  const product = featured.length ? featured[active % featured.length] : undefined;
   const banner = banners.length ? banners[active % banners.length] : undefined;
   const titleLines = (banner?.title || section?.title || "Custom made.|Match ready.").split("|");
 
@@ -35,15 +35,15 @@ export default function HeroCarousel({ banners, products: catalog, section }: { 
           <Link href={banner?.button_url || section?.button_url || "/#shop"} className="button button-lime">{banner?.button_label || section?.button_label || "Shop the lineup"} <ArrowRight size={15}/></Link>
           <Link href="/custom-jersey" className="button button-outline">{section?.settings?.secondary_button ? String(section.settings.secondary_button) : "Build a team kit"}</Link>
         </div>
-        <div className="hero-proof"><span className="hero-proof-dot"/><span>Made for players, clubs and fans across Bangladesh</span></div>
+        <div className="hero-proof"><span className="hero-proof-dot"/><span>Made for players, clubs and fans in the USA and worldwide</span></div>
       </div>
       <div className="hero-visual" onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)} onTouchEnd={(event) => { const end = event.changedTouches[0]?.clientX; if (touchStart !== null && end !== undefined && Math.abs(end - touchStart) > 36) move(end < touchStart ? 1 : -1); setTouchStart(null); }}>
         <div className="hero-visual-glow"/>
         <div className="hero-collection-tag"><span>THE NEW LINEUP</span><b>{String(active + 1).padStart(2, "0")} / {String(slideCount).padStart(2, "0")}</b></div>
-        <Link href={`/product/${product.slug}`} className="hero-product-stage" aria-label={`Shop ${product.name}`}>
+        {product && <Link href={`/product/${product.slug}`} className="hero-product-stage" aria-label={`Shop ${product.name}`}>
           <div key={product.slug} className="hero-product-frame"><img src={product.image} alt={`${product.name} jersey`} fetchPriority="high"/><span className="hero-product-caption">{product.category}</span></div>
           <div className="hero-price-tag"><span>FEATURED KIT</span><strong>{money(product.price)}</strong></div>
-        </Link>
+        </Link>}
         {slideCount > 1 && <div className="hero-controls"><div className="hero-dots">{Array.from({ length: slideCount }, (_, index) => <button key={index} onClick={() => setActive(index)} aria-label={`Show featured product ${index + 1}`} className={active === index ? "active" : ""}/>)}</div><div className="hero-arrows"><button onClick={() => move(-1)} aria-label="Previous product"><ArrowLeft size={15}/></button><button onClick={() => move(1)} aria-label="Next product"><ArrowRight size={15}/></button></div></div>}
       </div>
     </div>

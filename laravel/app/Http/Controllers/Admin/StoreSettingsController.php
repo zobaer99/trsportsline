@@ -18,10 +18,21 @@ class StoreSettingsController extends Controller
     }
     public function update(Request $request): JsonResponse
     {
-        $data = $request->validate(['settings' => ['sometimes','array'],'settings.*' => ['nullable','string','max:10000'],'delivery_zones' => ['sometimes','array'],'delivery_zones.*.name' => ['required_with:delivery_zones','string','max:80'],'delivery_zones.*.charge' => ['required_with:delivery_zones','integer','min:0'],'delivery_zones.*.is_active' => ['sometimes','boolean']]);
+        $data = $request->validate(['settings' => ['sometimes','array'],'settings.*' => ['nullable','string','max:10000'],'delivery_zones' => ['sometimes','array'],'delivery_zones.*.name' => ['required_with:delivery_zones','string','max:80'],'delivery_zones.*.charge' => ['required_with:delivery_zones','integer','min:0'],'delivery_zones.*.is_active' => ['sometimes','boolean'],'delivery_zones.*.id' => ['nullable','integer'],'delivery_zones.*.country' => ['nullable','string','size:2','alpha']]);
         DB::transaction(function () use ($data) {
             foreach ($data['settings'] ?? [] as $key => $value) { $setting = StoreSetting::where('key', $key)->firstOrFail(); if ($setting->is_secret && $value === '********') continue; $setting->update(['value' => $value]); }
-            foreach ($data['delivery_zones'] ?? [] as $zone) DeliveryZone::updateOrCreate(['name' => $zone['name']], ['charge' => $zone['charge'],'is_active' => $zone['is_active'] ?? true]);
+            if (isset($data['delivery_zones'])) {
+                $kept = [];
+                foreach ($data['delivery_zones'] as $row) {
+                    // Match by id so a renamed zone is renamed, not copied.
+                    $zone = (empty($row['id']) ? null : DeliveryZone::find($row['id'])) ?? DeliveryZone::firstOrNew(['name' => $row['name']]);
+                    $zone->fill(['name' => $row['name'], 'charge' => $row['charge'], 'is_active' => $row['is_active'] ?? true]);
+                    if (array_key_exists('country', $row)) $zone->country = $row['country'] ? strtoupper($row['country']) : null;
+                    $zone->save();
+                    $kept[] = $zone->id;
+                }
+                DeliveryZone::whereNotIn('id', $kept)->delete();
+            }
         });
         return $this->index();
     }

@@ -1,3 +1,8 @@
 import Link from "next/link";
-const categories = [["all", "All kits", "/category/all"], ["player-edition", "Player Edition", "/category/player-edition"], ["fan-edition", "Fan Edition", "/category/fan-edition"], ["custom-team-jerseys", "Custom Team Jerseys", "/category/custom-team-jerseys"], ["retro-classics", "Retro Classics", "/category/retro-classics"], ["sports-gear", "Sports Gear", "/category/sports-gear"]];
-export default function CategoryPills({ active = "all" }: { active?: string }) { return <div className="category-scroll">{categories.map(([slug, label, href]) => <Link key={slug} href={href} className={`pill ${slug === active ? "active" : "hover:border-lime hover:text-lime"}`}>{label}</Link>)}</div>; }
+import { getCategories } from "@/lib/catalog";
+
+/** Categories are managed in the admin; hidden ones never reach this list. */
+export default async function CategoryPills({ active = "all" }: { active?: string }) {
+  const categories = [{ slug: "all", name: "All kits" }, ...await getCategories()];
+  return <div className="category-scroll">{categories.map(({ slug, name }) => <Link key={slug} href={`/category/${slug}`} className={`pill ${slug === active ? "active" : "hover:border-lime hover:text-lime"}`}>{name}</Link>)}</div>;
+}

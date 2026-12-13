@@ -47,13 +47,13 @@ function normalizeProduct(input: Record<string, unknown>): Product {
 export async function getCatalogProducts(): Promise<Product[]> {
   const api = process.env.NEXT_PUBLIC_API_URL;
   if (!api) return products;
-  try { const response = await fetch(`${api.replace(/\/$/, "")}/products`, { next: { revalidate: 60 } }); if (!response.ok) return products; const payload = await response.json(); const rows = payload.data || payload; return Array.isArray(rows) && rows.length ? rows.map(normalizeProduct) : products; }
+  try { const response = await fetch(`${api.replace(/\/$/, "")}/products`, { next: { revalidate: 60 } }); if (!response.ok) return products; const payload = await response.json(); const rows = payload.data || payload; return Array.isArray(rows) ? rows.map(normalizeProduct) : products; }
   catch { return products; }
 }
 
 export async function getCatalogProduct(slug: string): Promise<Product | undefined> {
   const api = process.env.NEXT_PUBLIC_API_URL;
-  if (api) { try { const response = await fetch(`${api.replace(/\/$/, "")}/products/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } }); if (response.ok) { const payload = await response.json(); return normalizeProduct(payload.data || payload); } } catch { /* Static catalog fallback below. */ } }
+  if (api) { try { const response = await fetch(`${api.replace(/\/$/, "")}/products/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } }); if (response.ok) { const payload = await response.json(); return normalizeProduct(payload.data || payload); } if (response.status === 404) return undefined; /* deleted or hidden */ } catch { /* Static catalog fallback below. */ } }
   return getProduct(slug);
 }
 
@@ -74,6 +74,22 @@ export async function getGallery(): Promise<GalleryItem[]> {
   catch { return fallbackGallery; }
 }
 
+export type Category = { slug: string; name: string; description?: string | null };
+/** Used only when the API cannot be reached; the admin owns the real list. */
+export const fallbackCategories: Category[] = [
+  { slug: "player-edition", name: "Player Edition", description: "Slim-fit performance football and cricket jerseys made for serious match-day energy." },
+  { slug: "fan-edition", name: "Fan Edition", description: "Comfortable fan-fit football and cricket jerseys for the stands and everyday wear." },
+  { slug: "custom-team-jerseys", name: "Custom Team Jerseys", description: "Personalized team jerseys with your colors, crest, names and numbers. Made in Bangladesh." },
+  { slug: "retro-classics", name: "Retro Classics", description: "Iconic football and cricket jersey designs brought back for today's supporters." },
+  { slug: "sports-gear", name: "Sports Gear", description: "Training essentials and sports gear for your next session." },
+];
+export async function getCategories(): Promise<Category[]> {
+  const api = process.env.NEXT_PUBLIC_API_URL;
+  if (!api) return fallbackCategories;
+  try { const response = await fetch(`${api.replace(/\/$/, "")}/categories`, { next: { revalidate: 60 } }); if (!response.ok) return fallbackCategories; const payload = await response.json(); return Array.isArray(payload.data) ? payload.data : fallbackCategories; }
+  catch { return fallbackCategories; }
+}
+
 export type CustomerReview = { id: number; customer_name: string; district: string; review: string; photo_url?: string; rating: number; is_verified: boolean };
 export async function getCustomerReviews(): Promise<CustomerReview[]> {
   const api = process.env.NEXT_PUBLIC_API_URL;
@@ -92,7 +108,7 @@ export async function getPageSections(page: "home" | "product"): Promise<StoreSe
 
 export type StorefrontSettings = { [key: string]: string | number | boolean | null | undefined };
 export async function getStorefrontSettings(): Promise<StorefrontSettings> {
-  const defaults: StorefrontSettings = { footer_logo_url: "/brand/tr-crest.webp", footer_tagline: "Built for the match. Made for your team.", footer_address: "Dhaka, Bangladesh · Delivery nationwide", footer_phone: "", footer_email: "", footer_whatsapp: "8801700000000", footer_instagram: "https://instagram.com", footer_facebook: "https://facebook.com", product_page_badge: "Customize your match-day kit", product_page_delivery_note: "Delivery across Bangladesh in 2–4 days.", product_page_size_note: "Measurements are garment measurements in inches." };
+  const defaults: StorefrontSettings = { footer_logo_url: "/brand/tr-crest.webp", footer_tagline: "Built for the match. Made for your team.", footer_address: "Made in Bangladesh · Shipping to the USA and worldwide", footer_phone: "", footer_email: "", footer_whatsapp: "", footer_us_phone: "", footer_instagram: "https://instagram.com", footer_facebook: "https://facebook.com", product_page_badge: "Customize your match-day kit", product_page_delivery_note: "Worldwide shipping. Delivery time depends on your country.", product_page_size_note: "Measurements are garment measurements in inches." };
   const api = process.env.NEXT_PUBLIC_API_URL;
   if (!api) return defaults;
   try { const response = await fetch(`${api.replace(/\/$/, "")}/settings/storefront`, { next: { revalidate: 60 } }); if (!response.ok) return defaults; const payload = await response.json(); return { ...defaults, ...(payload.data || payload) }; }

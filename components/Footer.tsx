@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { Instagram, Facebook, MessageCircle, Truck } from "lucide-react";
 import { getStorefrontSettings } from "@/lib/catalog";
+import { whatsappLink } from "@/lib/contact";
 
 export default async function Footer() {
   const settings = await getStorefrontSettings();
-  const whatsapp = String(settings.footer_whatsapp || "8801700000000").replace(
-    /\D/g,
-    "",
-  );
+  const whatsapp = whatsappLink(settings.footer_whatsapp);
+  const usPhone = String(settings.footer_us_phone || "");
   const tagline = String(
     settings.footer_tagline || "Built for the match. Made for your team.",
   );
@@ -50,13 +49,13 @@ export default async function Footer() {
               >
                 <Facebook size={15} />
               </a>
-              <a
+              {whatsapp && <a
                 aria-label="WhatsApp"
-                href={`https://wa.me/${whatsapp}`}
+                href={whatsapp}
                 className="grid h-9 w-9 place-items-center border border-white/10 hover:border-lime"
               >
                 <MessageCircle size={15} />
-              </a>
+              </a>}
             </div>
           </div>
           <div>
@@ -75,7 +74,7 @@ export default async function Footer() {
               <Link href="/checkout">Delivery & returns</Link>
               <Link href="/account">Customer account</Link>
               <Link href="/">Size guide</Link>
-              <a href={`https://wa.me/${whatsapp}`}>Contact us</a>
+              {whatsapp && <a href={whatsapp}>Contact us</a>}
               {settings.footer_email && (
                 <a href={`mailto:${settings.footer_email}`}>
                   {settings.footer_email}
@@ -84,28 +83,32 @@ export default async function Footer() {
             </div>
           </div>
           <div>
-            <h3 className="footer-title">Delivery across BD</h3>
+            <h3 className="footer-title">Worldwide shipping</h3>
             <p className="text-xs leading-6 text-zinc-400">
               {String(
                 settings.footer_address ||
-                  "Dhaka, Chattogram, Sylhet and every district in between.",
+                  "Made in Bangladesh · Shipping to the USA and worldwide",
               )}
             </p>
             <div className="mt-4 flex items-center gap-2 text-xs text-zinc-300">
-              <Truck size={15} className="text-lime" /> Steadfast & Pathao
-              delivery
+              <Truck size={15} className="text-lime" /> Tracked delivery
             </div>
             {settings.footer_phone && (
               <p className="mt-3 text-xs text-zinc-400">
                 {String(settings.footer_phone)}
               </p>
             )}
-            <p className="mt-3 text-xs text-zinc-500">bKash · Nagad · COD</p>
+            {usPhone && (
+              <p className="mt-2 text-xs text-zinc-300">
+                US: <a href={`tel:${usPhone.replace(/[^\d+]/g, "")}`} className="hover:text-lime">{usPhone}</a>
+              </p>
+            )}
+            <p className="mt-3 text-xs text-zinc-500">Secure payment options</p>
           </div>
         </div>
         <div className="footer-bottom">
           <span>© 2026 TR Sports Line. All rights reserved.</span>
-          <span>Made for Bangladesh 🇧🇩</span>
+          <span>Made in Bangladesh · Worn worldwide</span>
         </div>
       </div>
     </footer>

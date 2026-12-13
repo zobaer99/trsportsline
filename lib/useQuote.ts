@@ -7,12 +7,13 @@ export const apiBase = () => (process.env.NEXT_PUBLIC_API_URL || "http://localho
 
 export const orderItems = (items: CartItem[]) => items.map((item) => ({ product_slug: item.product.slug, kit: item.kit || "home", size: item.size, edition: item.edition, custom_name: item.name || null, custom_number: item.number || null, patches: item.patches, quantity: item.quantity }));
 
-export type Quote = { lines: Array<{ unit_price: number; line_total: number }>; subtotal: number; discount: number; coupon_code: string | null; coupon_error: string | null; delivery_charge: number; total: number; advance: number; requires_advance: boolean };
+export type Quote = { lines: Array<{ unit_price: number; line_total: number }>; subtotal: number; discount: number; coupon_code: string | null; coupon_error: string | null; delivery_charge: number; total: number; advance: number; requires_advance: boolean; payment_methods?: PaymentMethod[] };
+export type PaymentMethod = { name: string; account: string | null; needs_reference: boolean };
 
 /** Asks the store for the real price of the bag. `offline` means only an estimate is possible. */
-export function useQuote(items: CartItem[], coupon: string, zone?: string) {
+export function useQuote(items: CartItem[], coupon: string, zone?: string, country?: string) {
   const [state, setState] = useState<{ quote: Quote | null; error: string; offline: boolean; loading: boolean }>({ quote: null, error: "", offline: false, loading: false });
-  const body = items.length ? JSON.stringify({ items: orderItems(items), coupon_code: coupon || null, delivery_zone: zone || null }) : "";
+  const body = items.length ? JSON.stringify({ items: orderItems(items), coupon_code: coupon || null, delivery_zone: zone || null, country: country || null }) : "";
 
   useEffect(() => {
     if (!body) { setState({ quote: null, error: "", offline: false, loading: false }); return; }
